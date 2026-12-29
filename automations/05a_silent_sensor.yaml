@@ -1,0 +1,38 @@
+# Fault 5: say something when an important sensor stops reporting.
+# A suggested check, not a copy of one that was already running.
+# Tested in Home Assistant 2026.12.4 with simulated devices. Replace the entity names and test.
+#
+# The state trigger catches a sensor that goes offline while Home Assistant runs.
+# The daily trigger catches one that was already offline, or has frozen.
+#
+# Limit: some integrations only write a state when the value changes, so
+# last_reported can look old on a healthy sensor. Watch yours before choosing
+# the limit (3600 seconds here).
+# Limit: if an entity is renamed or deleted, Home Assistant only logs an error
+# and this check stays silent.
+alias: "Main meter has gone quiet"
+triggers:
+  - trigger: state
+    entity_id: sensor.grid_power
+    to: ["unknown", "unavailable"]
+    for: "00:30:00"
+  - trigger: time
+    at: "09:00:00"
+conditions:
+  - condition: or
+    conditions:
+      - condition: state
+        entity_id: sensor.grid_power
+        state: ["unknown", "unavailable"]
+      - condition: template
+        value_template: >-
+          {{ (now() - states.sensor.grid_power.last_reported)
+             .total_seconds() > 3600 }}
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.my_device
+    data:
+      title: "Main meter has gone quiet"
+      message: "Current state: {{ states('sensor.grid_power') }}."
+mode: single

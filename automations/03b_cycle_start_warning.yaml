@@ -1,0 +1,19 @@
+# Fault 3: the warning reads the sensor itself, never the helper.
+# Tested in Home Assistant 2026.12.4 with simulated devices. Replace the entity names and test.
+alias: "Dishwasher started without rinse aid"
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.dishwasher_running
+    from: "off"
+    to: "on"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.dishwasher_rinse_aid_needed
+    state: "on"
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.my_device
+    data:
+      message: "The dishwasher has started and still needs rinse aid."
+mode: single

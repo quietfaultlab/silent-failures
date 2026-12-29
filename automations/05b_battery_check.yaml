@@ -1,0 +1,34 @@
+# Fault 5: a low battery and a missing battery reading are two questions.
+# Tested in Home Assistant 2026.12.4 with simulated devices. Replace the entity names and test.
+# 20 is an example limit.
+# Limit: if an entity is renamed or deleted, Home Assistant only logs an error
+# and this check stays silent.
+alias: "Daily battery check"
+triggers:
+  - trigger: time
+    at: "10:00:00"
+conditions:
+  - condition: or
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.remote_battery
+        below: 20
+      - condition: numeric_state
+        entity_id: sensor.outdoor_sensor_battery
+        below: 20
+      - condition: state
+        entity_id:
+          - sensor.remote_battery
+          - sensor.outdoor_sensor_battery
+        match: any
+        state: ["unknown", "unavailable"]
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.my_device
+    data:
+      title: "Battery check"
+      message: >-
+        Remote: {{ states('sensor.remote_battery') }}.
+        Outdoor sensor: {{ states('sensor.outdoor_sensor_battery') }}.
+mode: single

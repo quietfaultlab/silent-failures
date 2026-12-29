@@ -1,0 +1,42 @@
+# Fault 4: ask every evening whether the energy numbers can be true.
+# A suggested check, not a copy of one that was already running.
+# Tested in Home Assistant 2026.12.4 with simulated devices. Replace the entity names and test.
+#
+# For a home with NO solar panels and NO battery that feeds the grid.
+# Both sensors are totals for today, in kWh, from the MAIN supply channel
+# (for example, utility meter helpers with a daily cycle).
+# 0.5 and 2 are example limits. Choose yours from your own normal days.
+#
+# If this fires, do not open the electrical panel. Call a qualified electrician.
+# Limit: if an entity is renamed or deleted, Home Assistant only logs an error
+# and this check stays silent.
+alias: "Energy numbers do not make sense"
+triggers:
+  - trigger: time
+    at: "21:00:00"
+conditions:
+  - condition: or
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.grid_export_today
+        above: 0.5
+      - condition: numeric_state
+        entity_id: sensor.grid_import_today
+        below: 2
+      # A numeric check does not pass on a missing value, so ask separately.
+      - condition: state
+        entity_id:
+          - sensor.grid_export_today
+          - sensor.grid_import_today
+        match: any
+        state: ["unknown", "unavailable"]
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.my_device
+    data:
+      title: "Check the energy meter"
+      message: >-
+        Import today: {{ states('sensor.grid_import_today') }} kWh.
+        Export today: {{ states('sensor.grid_export_today') }} kWh.
+mode: single

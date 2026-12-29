@@ -1,0 +1,37 @@
+# Faults 1 and 2: named zones count as away, and an absence must last 10 minutes.
+# Tested in Home Assistant 2026.12.4 with simulated devices. Replace the entity names and test.
+#
+# Limit:
+# - The wait is cancelled if Home Assistant restarts or this automation reloads.
+alias: "AC off when everyone is away"
+triggers:
+  - trigger: state
+    entity_id:
+      - person.resident_one
+      - person.resident_two
+    # null = any change of state, ignoring attribute-only updates
+    to: null
+    for: "00:10:00"
+conditions:
+  # "not" passes only if none of the conditions inside it pass.
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: person.resident_one
+        state: ["home", "unknown", "unavailable"]
+      - condition: state
+        entity_id: person.resident_two
+        state: ["home", "unknown", "unavailable"]
+  # Each person has a separate wait above. This stops one person's brief false
+  # position from borrowing the other's. 595, not 600, allows for timer rounding.
+  - condition: template
+    value_template: >-
+      {{ (now() - states.person.resident_one.last_changed).total_seconds() >= 595
+         and (now() - states.person.resident_two.last_changed).total_seconds() >= 595 }}
+actions:
+  - action: climate.turn_off
+    target:
+      entity_id:
+        - climate.living_room
+        - climate.bedroom
+mode: single

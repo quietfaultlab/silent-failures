@@ -1,0 +1,42 @@
+# Fault 3: the helper only remembers "I have already been told".
+# It is switched off again when the sensor clears.
+# Tested in Home Assistant 2026.12.4 with simulated devices. Replace the entity names and test.
+#
+# Limit: if the sensor clears while Home Assistant is restarting, the "cleared"
+# trigger can be missed and the helper stays on until the next clear.
+alias: "Rinse aid: notify once, then reset"
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.dishwasher_rinse_aid_needed
+    to: "on"
+    id: refill_needed
+  - trigger: state
+    entity_id: binary_sensor.dishwasher_rinse_aid_needed
+    to: "off"
+    id: refill_cleared
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: refill_needed
+          - condition: state
+            entity_id: input_boolean.rinse_aid_notified
+            state: "off"
+        sequence:
+          - action: notify.send_message
+            target:
+              entity_id: notify.my_device
+            data:
+              message: "The dishwasher is asking for rinse aid."
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.rinse_aid_notified
+      - conditions:
+          - condition: trigger
+            id: refill_cleared
+        sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.rinse_aid_notified
+# queued: a "cleared" that arrives while the message is being sent is not dropped
+mode: queued
